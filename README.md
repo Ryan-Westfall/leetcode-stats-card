@@ -7,7 +7,7 @@ so you don't hit `429 Too Many Requests`. Mirrors the design of
 [codeforces-stats-card](https://github.com/Ryan-Westfall/codeforces-stats-card).
 
 <p align="center">
-  <img src="assets/screenshot.png" alt="LeetCode stats card showing attempted, solved and acceptance counts, solved-by-difficulty bars, and a contest-rating history graph" width="420">
+  <img src="https://raw.githubusercontent.com/Ryan-Westfall/leetcode-stats-card/main/assets/screenshot.png" alt="LeetCode stats card showing attempted, solved and acceptance counts, solved-by-difficulty bars, and a contest-rating history graph" width="420">
 </p>
 
 ## Features
