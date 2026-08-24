@@ -1,6 +1,6 @@
-import { jsxs as c, jsx as t, Fragment as X } from "react/jsx-runtime";
-import { useState as Q, useEffect as J, useMemo as ot } from "react";
-const q = "lcsc-styles", nt = `
+import { jsxs as s, jsx as c, Fragment as re } from "react/jsx-runtime";
+import { useState as le, useEffect as ne, useMemo as pe } from "react";
+const se = "lcsc-styles", ge = `
 .lcsc-card {
   --lcsc-bg: #ffffff;
   --lcsc-fg: #1a1a1a;
@@ -198,12 +198,12 @@ a.lcsc-card:hover .lcsc-arrow { transform: translateX(4px); color: var(--lcsc-fg
 .lcsc-message { text-align: center; padding: 2.5rem 1rem; color: var(--lcsc-muted); }
 .lcsc-error { color: #d64545; }
 `;
-function at() {
-  if (typeof document > "u" || document.getElementById(q)) return;
+function ve() {
+  if (typeof document > "u" || document.getElementById(se)) return;
   const e = document.createElement("style");
-  e.id = q, e.textContent = nt, document.head.appendChild(e);
+  e.id = se, e.textContent = ge, document.head.appendChild(e);
 }
-const V = [
+const ie = [
   { min: 3e3, name: "Legendary", color: "#FF0000" },
   { min: 2600, name: "International Grandmaster", color: "#FF0000" },
   { min: 2400, name: "Grandmaster", color: "#FF0000" },
@@ -215,383 +215,460 @@ const V = [
   { min: 1200, name: "Pupil", color: "#008000" },
   { min: -1 / 0, name: "Newbie", color: "#808080" }
 ];
-function F(e) {
-  const d = Number(e) || 0;
-  for (const a of V)
-    if (d >= a.min) return a.color;
+function M(e) {
+  const r = Number(e) || 0;
+  for (const o of ie)
+    if (r >= o.min) return o.color;
   return "#808080";
 }
-const gt = F;
-function rt(e) {
-  const d = Number(e) || 0;
-  for (const a of V)
-    if (d >= a.min) return a.name;
+const Te = M;
+function ye(e) {
+  const r = Number(e) || 0;
+  for (const o of ie)
+    if (r >= o.min) return o.name;
   return "Unrated";
 }
-const xt = rt, Z = [
+const Pe = ye, de = [
   { key: "Easy", color: "#00B8A3" },
   { key: "Medium", color: "#FFC01E" },
   { key: "Hard", color: "#FF375F" }
 ];
-function O(e) {
-  const d = String(e || "").toLowerCase(), a = Z.find((s) => s.key.toLowerCase() === d);
-  return a ? a.color : "#808080";
+function X(e) {
+  const r = String(e || "").toLowerCase(), o = de.find((t) => t.key.toLowerCase() === r);
+  return o ? o.color : "#808080";
 }
-function vt() {
-  return [...Z];
+function Ie() {
+  return [...de];
 }
-const lt = "https://alfa-leetcode-api.onrender.com";
-async function Y(e, d) {
-  const a = await fetch(e, { signal: d });
-  if (!a.ok) throw new Error(`LeetCode API error ${a.status}`);
-  const s = await a.json();
-  if (s && s.error) throw new Error(s.error);
-  if (s && s.message && a.status !== 200) throw new Error(s.message);
-  return s;
+const xe = "/api/leetcode", Z = "https://alfa-leetcode-api.onrender.com", ee = 5 * 60 * 1e3, j = /* @__PURE__ */ new Map(), D = /* @__PURE__ */ new Map();
+function W(e, r) {
+  return `${e}::${r.toLowerCase()}`;
 }
-function bt({
+function te(e, r) {
+  return `lcsc-cache:${W(e, r)}`;
+}
+function be(e, r) {
+  try {
+    if (typeof localStorage > "u") return null;
+    const o = localStorage.getItem(te(e, r));
+    if (!o) return null;
+    const t = JSON.parse(o);
+    return !t || !t.timestamp || !t.data || Date.now() - t.timestamp > ee ? null : t.data;
+  } catch {
+    return null;
+  }
+}
+function we(e, r, o) {
+  try {
+    if (typeof localStorage > "u") return;
+    localStorage.setItem(
+      te(e, r),
+      JSON.stringify({ timestamp: Date.now(), data: o })
+    );
+  } catch {
+  }
+}
+function Se(e, r) {
+  const o = W(e, r), t = j.get(o);
+  return t ? Date.now() - t.timestamp > ee ? (j.delete(o), null) : t.data : null;
+}
+function q(e, r, o) {
+  j.set(W(e, r), { data: o, timestamp: Date.now() });
+}
+async function Ne(e, r, o = 3) {
+  let t;
+  for (let n = 0; n <= o; n++)
+    try {
+      const d = await fetch(e, { signal: r });
+      if (d.status === 429) {
+        const h = d.headers.get("Retry-After") || d.headers.get("retry-after"), a = h ? Math.min(parseInt(h, 10) * 1e3, 1e4) : Math.min(1e3 * Math.pow(2, n), 8e3);
+        if (n < o) {
+          await new Promise((y) => setTimeout(y, a));
+          continue;
+        }
+        throw new Error(`LeetCode API error 429 (rate limited). Retrying in ${Math.round(a / 1e3)}s…`);
+      }
+      if (!d.ok) {
+        let h = `LeetCode API error ${d.status}`;
+        try {
+          const a = await d.clone().json();
+          a && a.error ? h += `: ${a.error}` : a && a.message && (h += `: ${a.message}`);
+        } catch {
+        }
+        throw new Error(h);
+      }
+      const l = await d.json();
+      if (l && l.error) throw new Error(l.error);
+      return l;
+    } catch (d) {
+      if (d.name === "AbortError") throw d;
+      if (t = d, n < o && d.message.includes("429"))
+        continue;
+      if (n < o && (d.message.includes("Failed to fetch") || d.message.includes("Network"))) {
+        await new Promise((l) => setTimeout(l, 1e3 * (n + 1)));
+        continue;
+      }
+      if (n === o) break;
+    }
+  throw t;
+}
+async function z(e, r, o = 3) {
+  return Ne(e, r, o);
+}
+function H(e, r) {
+  if (D.has(e)) return D.get(e);
+  const o = r().finally(() => D.delete(e));
+  return D.set(e, o), o;
+}
+async function ke(e, r, o) {
+  const t = encodeURIComponent(e);
+  if (!r.includes("alfa-leetcode-api") && !r.includes("leetcode-stats-api")) {
+    const d = r.includes("?") ? `${r}&username=${t}` : r.endsWith("/") ? `${r}${t}` : r.includes("/api/leetcode") ? `${r}?username=${t}` : `${r}/${t}`, l = [d];
+    if (!d.includes("?username=")) {
+      const h = r.replace(/\/$/, "");
+      l.push(`${h}?username=${t}`);
+    }
+    for (const h of l)
+      try {
+        const a = await H(h, () => z(h, o, 2));
+        if (a)
+          return Ce(a, e);
+      } catch (a) {
+        if (a.name === "AbortError") throw a;
+        if (a.message.includes("404"))
+          continue;
+        if (h === l[l.length - 1])
+          break;
+      }
+    try {
+      return await B(e, Z, o);
+    } catch (h) {
+      throw h.name === "AbortError", h;
+    }
+  } else
+    return B(e, r, o);
+}
+async function B(e, r, o) {
+  const t = r.replace(/\/$/, ""), n = encodeURIComponent(e), [d, l, h] = await Promise.all([
+    H(`${t}/userProfile/${n}`, () => z(`${t}/userProfile/${n}`, o)),
+    H(`${t}/${n}/solved`, () => z(`${t}/${n}/solved`, o).catch(() => null)),
+    H(`${t}/${n}/contest`, () => z(`${t}/${n}/contest`, o).catch(() => null))
+  ]);
+  if (!d || d.totalSolved === void 0 && !l)
+    throw new Error(`Username "${e}" not found.`);
+  return { profile: d, solved: l, contest: h };
+}
+function Ce(e, r) {
+  if (e.profile && e.contest)
+    return e;
+  if (e.totalSolved !== void 0 || e.easySolved !== void 0) {
+    const o = {
+      totalSolved: e.totalSolved,
+      easySolved: e.easySolved,
+      mediumSolved: e.mediumSolved,
+      hardSolved: e.hardSolved,
+      totalEasy: e.totalEasy,
+      totalMedium: e.totalMedium,
+      totalHard: e.totalHard,
+      totalQuestions: e.totalQuestions,
+      ranking: e.ranking,
+      totalSubmissions: e.totalSubmissions
+    }, t = e.solved || {
+      solvedProblem: e.totalSolved,
+      easySolved: e.easySolved,
+      mediumSolved: e.mediumSolved,
+      hardSolved: e.hardSolved,
+      totalSubmissionNum: e.totalSubmissionNum || e.totalSubmissions,
+      acSubmissionNum: e.acSubmissionNum
+    }, n = e.contest || {
+      contestRating: e.contestRating,
+      contestGlobalRanking: e.contestGlobalRanking,
+      contestTopPercentage: e.contestTopPercentage,
+      contestAttend: e.contestAttend,
+      contestParticipation: e.contestParticipation || e.contestHistory || []
+    };
+    return { profile: o, solved: t, contest: n };
+  }
+  return { profile: e, solved: null, contest: null };
+}
+function De({
   username: e,
-  handle: d,
-  title: a = "LeetCode",
-  showRank: s = !0,
-  apiBase: m = lt,
-  className: k = "",
-  style: r
+  handle: r,
+  title: o = "LeetCode",
+  showRank: t = !0,
+  apiBase: n = xe,
+  cacheTTL: d = ee,
+  className: l = "",
+  style: h
 }) {
-  const p = e || d, [u, x] = Q({ status: "loading" });
-  J(() => {
-    at();
-  }, []), J(() => {
-    if (!p) {
-      x({ status: "error", error: "No LeetCode username provided." });
+  const a = e || r, [y, g] = le({ status: "loading" });
+  ne(() => {
+    ve();
+  }, []), ne(() => {
+    if (!a) {
+      g({ status: "error", error: "No LeetCode username provided." });
       return;
     }
-    const g = new AbortController(), { signal: W } = g;
-    return x({ status: "loading" }), (async () => {
+    const x = new AbortController(), { signal: J } = x, oe = Se(n, a);
+    if (oe) {
+      g({ status: "ready", ...oe, fromCache: !0 });
+      return;
+    }
+    const K = be(n, a);
+    if (K) {
+      g({ status: "ready", ...K, fromCache: !0 }), q(n, a, K);
+      return;
+    }
+    return g({ status: "loading" }), (async () => {
       try {
-        const S = m.replace(/\/$/, ""), U = encodeURIComponent(p), [B, G, st] = await Promise.all([
-          Y(`${S}/userProfile/${U}`, W),
-          Y(`${S}/${U}/solved`, W).catch(() => null),
-          Y(`${S}/${U}/contest`, W).catch(() => null)
-        ]);
-        if (!B || B.totalSolved === void 0 && !G)
-          throw new Error(`Username "${p}" not found.`);
-        x({
-          status: "ready",
-          profile: B,
-          solved: G,
-          contest: st
+        const N = await ke(a, n, J);
+        q(n, a, N), we(n, a, N), J.aborted || g({ status: "ready", ...N });
+      } catch (N) {
+        if (N.name === "AbortError") return;
+        const ce = j.get(W(n, a));
+        if (ce) {
+          g({ status: "ready", ...ce.data, fromCache: !0, stale: !0 });
+          return;
+        }
+        try {
+          const E = typeof localStorage < "u" && localStorage.getItem(te(n, a));
+          if (E) {
+            const Q = JSON.parse(E);
+            if (Q && Q.data) {
+              g({ status: "ready", ...Q.data, fromCache: !0, stale: !0 });
+              return;
+            }
+          }
+        } catch {
+        }
+        if (n !== Z && N.message.includes("429"))
+          try {
+            const E = await B(a, Z, J);
+            q(n, a, E), g({ status: "ready", ...E, fromCache: !1 });
+            return;
+          } catch {
+          }
+        g({
+          status: "error",
+          error: N.message.includes("429") ? "LeetCode API rate limited (429). Please wait a minute and refresh. This is from the shared proxy (120 req/hour). Self-host the proxy to avoid this – see README." : N.message || "Failed to load LeetCode data."
         });
-      } catch (S) {
-        if (S.name === "AbortError") return;
-        x({ status: "error", error: S.message || "Failed to load LeetCode data." });
       }
-    })(), () => g.abort();
-  }, [p, m]);
-  const b = `lcsc-card ${k}`.trim(), y = `https://leetcode.com/u/${encodeURIComponent(p || "")}/`;
-  if (u.status === "loading")
-    return /* @__PURE__ */ c("div", { className: b, style: r, children: [
-      /* @__PURE__ */ t(_, { title: a, handle: p, profileUrl: y }),
-      /* @__PURE__ */ t("div", { className: "lcsc-message", children: "Loading LeetCode stats…" })
+    })(), () => x.abort();
+  }, [a, n, d]);
+  const w = `lcsc-card ${l}`.trim(), m = `https://leetcode.com/u/${encodeURIComponent(a || "")}/`;
+  if (y.status === "loading")
+    return /* @__PURE__ */ s("div", { className: w, style: h, children: [
+      /* @__PURE__ */ c(V, { title: o, handle: a, profileUrl: m }),
+      /* @__PURE__ */ c("div", { className: "lcsc-message", children: "Loading LeetCode stats…" })
     ] });
-  if (u.status === "error")
-    return /* @__PURE__ */ c("div", { className: b, style: r, children: [
-      /* @__PURE__ */ t(_, { title: a, handle: p, profileUrl: y }),
-      /* @__PURE__ */ t("div", { className: "lcsc-message lcsc-error", children: u.error })
+  if (y.status === "error")
+    return /* @__PURE__ */ s("div", { className: w, style: h, children: [
+      /* @__PURE__ */ c(V, { title: o, handle: a, profileUrl: m }),
+      /* @__PURE__ */ s("div", { className: "lcsc-message lcsc-error", children: [
+        y.error,
+        /* @__PURE__ */ s("div", { style: { marginTop: "0.75rem", fontSize: "0.8rem", color: "var(--lcsc-muted)" }, children: [
+          "Tip: Rate limits are per-IP on the shared proxy. Wait 60s, or self-host ",
+          /* @__PURE__ */ c("code", { children: "/api/leetcode" }),
+          " (Netlify Function) – see README."
+        ] })
+      ] })
     ] });
-  const { profile: o, solved: n, contest: l } = u, f = o.totalSolved ?? (n == null ? void 0 : n.solvedProblem) ?? 0, h = o.easySolved ?? (n == null ? void 0 : n.easySolved) ?? 0, v = o.mediumSolved ?? (n == null ? void 0 : n.mediumSolved) ?? 0, E = o.hardSolved ?? (n == null ? void 0 : n.hardSolved) ?? 0, M = o.totalEasy ?? 0, T = o.totalMedium ?? 0, L = o.totalHard ?? 0, w = o.ranking ?? null, R = (n == null ? void 0 : n.totalSubmissionNum) || o.totalSubmissions || [], C = (n == null ? void 0 : n.acSubmissionNum) || [], N = R.find((g) => g.difficulty === "All"), j = (N == null ? void 0 : N.count) ?? f, $ = (N == null ? void 0 : N.submissions) ?? 0, i = C.find((g) => g.difficulty === "All"), A = (i == null ? void 0 : i.submissions) ?? 0, z = $ ? Math.round(A / $ * 100) : 0, H = (l == null ? void 0 : l.contestRating) ?? 0, I = Math.round(H), D = (l == null ? void 0 : l.contestTopPercentage) ?? null;
-  l == null || l.contestAttend;
-  const P = ((l == null ? void 0 : l.contestParticipation) || []).filter((g) => g.attended), tt = P.length ? Math.max(H, ...P.map((g) => g.rating)) : H, et = Math.round(tt), ct = [
-    { label: "Easy", count: h, total: M, color: O("Easy") },
-    { label: "Medium", count: v, total: T, color: O("Medium") },
-    { label: "Hard", count: E, total: L, color: O("Hard") }
+  const { profile: i, solved: u, contest: f } = y, v = i.totalSolved ?? (u == null ? void 0 : u.solvedProblem) ?? 0, b = i.easySolved ?? (u == null ? void 0 : u.easySolved) ?? 0, R = i.mediumSolved ?? (u == null ? void 0 : u.mediumSolved) ?? 0, A = i.hardSolved ?? (u == null ? void 0 : u.hardSolved) ?? 0, U = i.totalEasy ?? 961, L = i.totalMedium ?? 2105, k = i.totalHard ?? 967, F = i.ranking ?? null, $ = (u == null ? void 0 : u.totalSubmissionNum) || i.totalSubmissions || i.totalSubmissionNum || [], T = (u == null ? void 0 : u.acSubmissionNum) || i.acSubmissionNum || [], S = Array.isArray($) ? $.find((x) => x.difficulty === "All") : null, P = (S == null ? void 0 : S.count) ?? i.attempted ?? v, p = (S == null ? void 0 : S.submissions) ?? i.totalSubmissionsCount ?? 0, C = Array.isArray(T) ? T.find((x) => x.difficulty === "All") : null, I = (C == null ? void 0 : C.submissions) ?? i.acSubmissionsCount ?? 0, me = p ? Math.round(I / p * 100) : i.acceptance ?? 0, _ = (f == null ? void 0 : f.contestRating) ?? i.contestRating ?? 0, O = Math.round(_), G = (f == null ? void 0 : f.contestTopPercentage) ?? i.contestTopPercentage ?? null;
+  (f == null ? void 0 : f.contestAttend) ?? (f == null ? void 0 : f.attendedContestsCount) ?? i.contestAttend;
+  const Y = ((f == null ? void 0 : f.contestParticipation) || (f == null ? void 0 : f.contestHistory) || i.contestHistory || []).filter((x) => x.attended !== !1), ue = Y.length ? Math.max(_, ...Y.map((x) => x.rating)) : _, fe = Math.round(ue), he = [
+    { label: "Easy", count: b, total: U, color: X("Easy") },
+    { label: "Medium", count: R, total: L, color: X("Medium") },
+    { label: "Hard", count: A, total: k, color: X("Hard") }
   ];
-  return /* @__PURE__ */ c("a", { className: b, style: r, href: y, target: "_blank", rel: "noopener noreferrer", children: [
-    /* @__PURE__ */ t(_, { title: a, handle: p }),
-    /* @__PURE__ */ c("div", { className: "lcsc-body", children: [
-      /* @__PURE__ */ c("section", { className: "lcsc-section lcsc-section--attempts", children: [
-        /* @__PURE__ */ c("div", { className: "lcsc-stat", children: [
-          /* @__PURE__ */ t("span", { className: "lcsc-stat-value", children: j }),
-          /* @__PURE__ */ t("span", { className: "lcsc-stat-label", children: "Attempted" })
+  return /* @__PURE__ */ s("a", { className: w, style: h, href: m, target: "_blank", rel: "noopener noreferrer", children: [
+    /* @__PURE__ */ c(V, { title: o, handle: a }),
+    /* @__PURE__ */ s("div", { className: "lcsc-body", children: [
+      /* @__PURE__ */ s("section", { className: "lcsc-section lcsc-section--attempts", children: [
+        /* @__PURE__ */ s("div", { className: "lcsc-stat", children: [
+          /* @__PURE__ */ c("span", { className: "lcsc-stat-value", children: P }),
+          /* @__PURE__ */ c("span", { className: "lcsc-stat-label", children: "Attempted" })
         ] }),
-        /* @__PURE__ */ c("div", { className: "lcsc-stat", children: [
-          /* @__PURE__ */ t("span", { className: "lcsc-stat-value", children: f }),
-          /* @__PURE__ */ t("span", { className: "lcsc-stat-label", children: "Solved" })
+        /* @__PURE__ */ s("div", { className: "lcsc-stat", children: [
+          /* @__PURE__ */ c("span", { className: "lcsc-stat-value", children: v }),
+          /* @__PURE__ */ c("span", { className: "lcsc-stat-label", children: "Solved" })
         ] }),
-        /* @__PURE__ */ c("div", { className: "lcsc-stat", children: [
-          /* @__PURE__ */ c("span", { className: "lcsc-stat-value", children: [
-            z,
+        /* @__PURE__ */ s("div", { className: "lcsc-stat", children: [
+          /* @__PURE__ */ s("span", { className: "lcsc-stat-value", children: [
+            me,
             "%"
           ] }),
-          /* @__PURE__ */ t("span", { className: "lcsc-stat-label", children: "Acceptance" })
+          /* @__PURE__ */ c("span", { className: "lcsc-stat-label", children: "Acceptance" })
         ] })
       ] }),
-      /* @__PURE__ */ c("section", { className: "lcsc-section", children: [
-        /* @__PURE__ */ t("div", { className: "lcsc-section-title", children: "Solved by Difficulty" }),
-        /* @__PURE__ */ t(it, { buckets: ct })
+      /* @__PURE__ */ s("section", { className: "lcsc-section", children: [
+        /* @__PURE__ */ c("div", { className: "lcsc-section-title", children: "Solved by Difficulty" }),
+        /* @__PURE__ */ c($e, { buckets: he })
       ] }),
-      /* @__PURE__ */ c("section", { className: "lcsc-section lcsc-section--graph", children: [
-        /* @__PURE__ */ t("div", { className: "lcsc-section-title", children: "Contest Rating" }),
-        /* @__PURE__ */ c("div", { className: "lcsc-rating-grid", children: [
-          /* @__PURE__ */ c("div", { className: "lcsc-stat", children: [
-            /* @__PURE__ */ t("span", { className: "lcsc-stat-value", children: I || "—" }),
-            /* @__PURE__ */ c("span", { className: "lcsc-stat-label", children: [
+      /* @__PURE__ */ s("section", { className: "lcsc-section lcsc-section--graph", children: [
+        /* @__PURE__ */ c("div", { className: "lcsc-section-title", children: "Contest Rating" }),
+        /* @__PURE__ */ s("div", { className: "lcsc-rating-grid", children: [
+          /* @__PURE__ */ s("div", { className: "lcsc-stat", children: [
+            /* @__PURE__ */ c("span", { className: "lcsc-stat-value", children: O || "—" }),
+            /* @__PURE__ */ s("span", { className: "lcsc-stat-label", children: [
               "Current",
-              s && D != null && /* @__PURE__ */ c(X, { children: [
+              t && G != null && /* @__PURE__ */ s(re, { children: [
                 " · ",
-                /* @__PURE__ */ c("span", { style: { color: F(I) }, children: [
+                /* @__PURE__ */ s("span", { style: { color: M(O) }, children: [
                   "Top ",
-                  D,
+                  G,
                   "%"
                 ] })
               ] }),
-              s && D == null && w && /* @__PURE__ */ c(X, { children: [
+              t && G == null && F && /* @__PURE__ */ s(re, { children: [
                 " · ",
-                /* @__PURE__ */ c("span", { style: { color: F(I) }, children: [
+                /* @__PURE__ */ s("span", { style: { color: M(O) }, children: [
                   "#",
-                  w
+                  F
                 ] })
               ] })
             ] })
           ] }),
-          /* @__PURE__ */ c("div", { className: "lcsc-stat", children: [
-            /* @__PURE__ */ t("span", { className: "lcsc-stat-value", children: et || "—" }),
-            /* @__PURE__ */ t("span", { className: "lcsc-stat-label", children: "Max" })
+          /* @__PURE__ */ s("div", { className: "lcsc-stat", children: [
+            /* @__PURE__ */ c("span", { className: "lcsc-stat-value", children: fe || "—" }),
+            /* @__PURE__ */ c("span", { className: "lcsc-stat-label", children: "Max" })
           ] })
         ] }),
-        /* @__PURE__ */ t(mt, { history: P })
+        /* @__PURE__ */ c(Ae, { history: Y })
       ] })
     ] })
   ] });
 }
-function it({ buckets: e }) {
-  const d = Math.max(1, ...e.map((s) => s.count));
-  return e.reduce((s, m) => s + m.count, 0) === 0 ? /* @__PURE__ */ t("div", { className: "lcsc-dist-empty", children: "No problems solved yet." }) : /* @__PURE__ */ t("div", { className: "lcsc-dist", children: e.map((s) => /* @__PURE__ */ c("div", { className: "lcsc-dist-row", children: [
-    /* @__PURE__ */ t("span", { className: "lcsc-dist-label", style: { color: s.color }, children: s.label }),
-    /* @__PURE__ */ t("span", { className: "lcsc-dist-track", children: /* @__PURE__ */ t(
-      "span",
-      {
-        className: "lcsc-dist-fill",
-        style: { width: `${s.count / d * 100}%`, background: s.color }
-      }
-    ) }),
-    /* @__PURE__ */ t("span", { className: "lcsc-dist-count", children: s.count }),
-    s.total ? /* @__PURE__ */ c("span", { className: "lcsc-dist-total", children: [
+function $e({ buckets: e }) {
+  const r = Math.max(1, ...e.map((t) => t.count));
+  return e.reduce((t, n) => t + n.count, 0) === 0 ? /* @__PURE__ */ c("div", { className: "lcsc-dist-empty", children: "No problems solved yet." }) : /* @__PURE__ */ c("div", { className: "lcsc-dist", children: e.map((t) => /* @__PURE__ */ s("div", { className: "lcsc-dist-row", children: [
+    /* @__PURE__ */ c("span", { className: "lcsc-dist-label", style: { color: t.color }, children: t.label }),
+    /* @__PURE__ */ c("span", { className: "lcsc-dist-track", children: /* @__PURE__ */ c("span", { className: "lcsc-dist-fill", style: { width: `${t.count / r * 100}%`, background: t.color } }) }),
+    /* @__PURE__ */ c("span", { className: "lcsc-dist-count", children: t.count }),
+    t.total ? /* @__PURE__ */ s("span", { className: "lcsc-dist-total", children: [
       "/ ",
-      s.total
+      t.total
     ] }) : null
-  ] }, s.label)) });
+  ] }, t.label)) });
 }
-function _({ title: e, handle: d, profileUrl: a }) {
-  const s = /* @__PURE__ */ c("div", { className: "lcsc-header", children: [
-    /* @__PURE__ */ c("span", { className: "lcsc-title", children: [
-      /* @__PURE__ */ t(dt, {}),
+function V({ title: e, handle: r, profileUrl: o }) {
+  const t = /* @__PURE__ */ s("div", { className: "lcsc-header", children: [
+    /* @__PURE__ */ s("span", { className: "lcsc-title", children: [
+      /* @__PURE__ */ c(Me, {}),
       e
     ] }),
-    d && /* @__PURE__ */ t("span", { className: "lcsc-handle", children: d })
+    r && /* @__PURE__ */ c("span", { className: "lcsc-handle", children: r })
   ] });
-  return a ? /* @__PURE__ */ t("a", { className: "lcsc-header-link", href: a, target: "_blank", rel: "noopener noreferrer", children: s }) : s;
+  return o ? /* @__PURE__ */ c("a", { className: "lcsc-header-link", href: o, target: "_blank", rel: "noopener noreferrer", children: t }) : t;
 }
-function dt() {
-  return /* @__PURE__ */ c("svg", { className: "lcsc-logo", width: "20", height: "20", viewBox: "0 0 24 24", "aria-hidden": "true", fill: "none", children: [
-    /* @__PURE__ */ t("path", { d: "M8 6 L3 12 L8 18", stroke: "#282828", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round" }),
-    /* @__PURE__ */ t("path", { d: "M13.5 4 L10.5 20", stroke: "#FFA116", strokeWidth: "2.2", strokeLinecap: "round" }),
-    /* @__PURE__ */ t("path", { d: "M16 6 L21 12 L16 18", stroke: "#282828", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round" })
+function Me() {
+  return /* @__PURE__ */ s("svg", { className: "lcsc-logo", width: "20", height: "20", viewBox: "0 0 24 24", "aria-hidden": "true", fill: "none", children: [
+    /* @__PURE__ */ c("path", { d: "M8 6 L3 12 L8 18", stroke: "#282828", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round" }),
+    /* @__PURE__ */ c("path", { d: "M13.5 4 L10.5 20", stroke: "#FFA116", strokeWidth: "2.2", strokeLinecap: "round" }),
+    /* @__PURE__ */ c("path", { d: "M16 6 L21 12 L16 18", stroke: "#282828", strokeWidth: "2.2", strokeLinecap: "round", strokeLinejoin: "round" })
   ] });
 }
-function mt({ history: e }) {
-  var b, y;
-  const s = { top: 10, right: 8, bottom: 10, left: 8 }, [m, k] = Q(null), r = ot(() => {
+function Ae({ history: e }) {
+  var g, w;
+  const t = { top: 10, right: 8, bottom: 10, left: 8 }, [n, d] = le(null), l = pe(() => {
     if (!e || e.length === 0) return null;
-    const o = e.map((i) => i.rating), n = Math.min(...o), l = Math.max(...o), f = Math.floor((n - 100) / 100) * 100, h = Math.ceil((l + 100) / 100) * 100, v = h - f || 1, E = 400 - s.left - s.right, M = 150 - s.top - s.bottom, T = (i) => s.left + (e.length === 1 ? E / 2 : i / (e.length - 1) * E), L = (i) => s.top + M - (i - f) / v * M, w = e.map((i, A) => {
-      const z = A === 0 ? 1500 : e[A - 1].rating;
-      return {
-        x: T(A),
-        y: L(i.rating),
-        r: i.rating,
-        delta: i.rating - z,
-        oldRating: z
-      };
-    }), R = w.map((i) => `${i.x.toFixed(1)},${i.y.toFixed(1)}`).join(" "), C = s.top + M, N = `${w[0].x.toFixed(1)},${C.toFixed(1)} ${R} ${w[w.length - 1].x.toFixed(1)},${C.toFixed(1)}`, j = Math.max(100, Math.ceil(v / 4 / 100) * 100), $ = [];
-    for (let i = f; i <= h; i += j)
-      $.push({ value: i, top: L(i) / 150 * 100 });
-    return { lo: f, hi: h, points: w, line: R, area: N, y: L, baseY: C, ticks: $ };
+    const m = e.map((p) => p.rating), i = Math.min(...m), u = Math.max(...m), f = Math.floor((i - 100) / 100) * 100, v = Math.ceil((u + 100) / 100) * 100, b = v - f || 1, R = 400 - t.left - t.right, A = 150 - t.top - t.bottom, U = (p) => t.left + (e.length === 1 ? R / 2 : p / (e.length - 1) * R), L = (p) => t.top + A - (p - f) / b * A, k = e.map((p, C) => {
+      const I = C === 0 ? 1500 : e[C - 1].rating;
+      return { x: U(C), y: L(p.rating), r: p.rating, delta: p.rating - I, oldRating: I };
+    }), F = k.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "), $ = t.top + A, T = `${k[0].x.toFixed(1)},${$.toFixed(1)} ${F} ${k[k.length - 1].x.toFixed(1)},${$.toFixed(1)}`, S = Math.max(100, Math.ceil(b / 4 / 100) * 100), P = [];
+    for (let p = f; p <= v; p += S) P.push({ value: p, top: L(p) / 150 * 100 });
+    return { lo: f, hi: v, points: k, line: F, area: T, y: L, baseY: $, ticks: P };
   }, [e]);
-  if (!r)
-    return /* @__PURE__ */ t("div", { className: "lcsc-graph-empty", children: "No rated contests yet." });
-  const p = [
-    { from: 0, to: 1200, color: "#cccccc" },
-    { from: 1200, to: 1400, color: "#77ff77" },
-    { from: 1400, to: 1600, color: "#77ddbb" },
-    { from: 1600, to: 1900, color: "#aaaaff" },
-    { from: 1900, to: 2100, color: "#ff88ff" },
-    { from: 2100, to: 2400, color: "#ffcc88" },
-    { from: 2400, to: 4e3, color: "#ff7777" }
-  ], u = e[0], x = e[e.length - 1];
-  return /* @__PURE__ */ c("div", { className: "lcsc-graph-wrap", children: [
-    /* @__PURE__ */ c("div", { className: "lcsc-graph-plot", children: [
-      /* @__PURE__ */ t("div", { className: "lcsc-graph-axis", "aria-hidden": "true", children: r.ticks.map((o) => /* @__PURE__ */ t("span", { style: { top: `${o.top}%` }, children: o.value }, o.value)) }),
-      /* @__PURE__ */ c("div", { className: "lcsc-graph-svg-wrap", children: [
-        /* @__PURE__ */ c(
-          "svg",
-          {
-            className: "lcsc-graph",
-            viewBox: "0 0 400 150",
-            preserveAspectRatio: "none",
-            role: "img",
-            "aria-label": "LeetCode contest rating history",
-            children: [
-              /* @__PURE__ */ t("defs", { children: /* @__PURE__ */ c("linearGradient", { id: "lcsc-area", x1: "0", y1: "0", x2: "0", y2: "1", children: [
-                /* @__PURE__ */ t("stop", { offset: "0%", stopColor: "var(--lcsc-line)", stopOpacity: "0.35" }),
-                /* @__PURE__ */ t("stop", { offset: "100%", stopColor: "var(--lcsc-line)", stopOpacity: "0" })
-              ] }) }),
-              p.map((o, n) => {
-                const l = Math.min(r.hi, o.to), f = Math.max(r.lo, o.from);
-                if (l <= f) return null;
-                const h = r.y(l), v = r.y(f);
-                return /* @__PURE__ */ t("rect", { x: 0, y: h, width: 400, height: Math.max(0, v - h), fill: o.color, opacity: "0.28" }, n);
-              }),
-              /* @__PURE__ */ t("polygon", { points: r.area, fill: "url(#lcsc-area)" }),
-              r.points.map((o, n) => /* @__PURE__ */ t(
-                "line",
-                {
-                  x1: o.x,
-                  y1: o.y,
-                  x2: o.x,
-                  y2: r.baseY,
-                  stroke: F(o.r),
-                  strokeWidth: "1",
-                  strokeOpacity: "0.28",
-                  vectorEffect: "non-scaling-stroke"
-                },
-                `stem-${n}`
-              )),
-              /* @__PURE__ */ t(
-                "polyline",
-                {
-                  points: r.line,
-                  fill: "none",
-                  stroke: "var(--lcsc-line)",
-                  strokeWidth: "2",
-                  strokeLinejoin: "round",
-                  strokeLinecap: "round",
-                  vectorEffect: "non-scaling-stroke"
-                }
-              ),
-              r.points.map((o, n) => /* @__PURE__ */ t(
-                "circle",
-                {
-                  cx: o.x,
-                  cy: o.y,
-                  r: m === n ? "5" : "3.4",
-                  fill: F(o.r),
-                  stroke: "#fff",
-                  strokeWidth: "1.5",
-                  vectorEffect: "non-scaling-stroke"
-                },
-                `pt-${n}`
-              )),
-              r.points.map((o, n) => /* @__PURE__ */ t(
-                "circle",
-                {
-                  cx: o.x,
-                  cy: o.y,
-                  r: "9",
-                  fill: "transparent",
-                  style: { cursor: "pointer" },
-                  onMouseEnter: () => k(n),
-                  onMouseLeave: () => k((l) => l === n ? null : l)
-                },
-                `hit-${n}`
-              ))
-            ]
-          }
-        ),
-        m != null && e[m] && /* @__PURE__ */ t(
-          pt,
-          {
-            entry: e[m],
-            oldRating: r.points[m].oldRating,
-            newRating: r.points[m].r,
-            delta: r.points[m].delta,
-            leftPct: r.points[m].x / 400 * 100,
-            topPct: r.points[m].y / 150 * 100
-          }
-        )
+  if (!l) return /* @__PURE__ */ c("div", { className: "lcsc-graph-empty", children: "No rated contests yet." });
+  const h = [{ from: 0, to: 1200, color: "#cccccc" }, { from: 1200, to: 1400, color: "#77ff77" }, { from: 1400, to: 1600, color: "#77ddbb" }, { from: 1600, to: 1900, color: "#aaaaff" }, { from: 1900, to: 2100, color: "#ff88ff" }, { from: 2100, to: 2400, color: "#ffcc88" }, { from: 2400, to: 4e3, color: "#ff7777" }], a = e[0], y = e[e.length - 1];
+  return /* @__PURE__ */ s("div", { className: "lcsc-graph-wrap", children: [
+    /* @__PURE__ */ s("div", { className: "lcsc-graph-plot", children: [
+      /* @__PURE__ */ c("div", { className: "lcsc-graph-axis", "aria-hidden": "true", children: l.ticks.map((m) => /* @__PURE__ */ c("span", { style: { top: `${m.top}%` }, children: m.value }, m.value)) }),
+      /* @__PURE__ */ s("div", { className: "lcsc-graph-svg-wrap", children: [
+        /* @__PURE__ */ s("svg", { className: "lcsc-graph", viewBox: "0 0 400 150", preserveAspectRatio: "none", role: "img", "aria-label": "LeetCode contest rating history", children: [
+          /* @__PURE__ */ c("defs", { children: /* @__PURE__ */ s("linearGradient", { id: "lcsc-area", x1: "0", y1: "0", x2: "0", y2: "1", children: [
+            /* @__PURE__ */ c("stop", { offset: "0%", stopColor: "var(--lcsc-line)", stopOpacity: "0.35" }),
+            /* @__PURE__ */ c("stop", { offset: "100%", stopColor: "var(--lcsc-line)", stopOpacity: "0" })
+          ] }) }),
+          h.map((m, i) => {
+            const u = Math.min(l.hi, m.to), f = Math.max(l.lo, m.from);
+            if (u <= f) return null;
+            const v = l.y(u), b = l.y(f);
+            return /* @__PURE__ */ c("rect", { x: 0, y: v, width: 400, height: Math.max(0, b - v), fill: m.color, opacity: "0.28" }, i);
+          }),
+          /* @__PURE__ */ c("polygon", { points: l.area, fill: "url(#lcsc-area)" }),
+          l.points.map((m, i) => /* @__PURE__ */ c("line", { x1: m.x, y1: m.y, x2: m.x, y2: l.baseY, stroke: M(m.r), strokeWidth: "1", strokeOpacity: "0.28", vectorEffect: "non-scaling-stroke" }, `stem-${i}`)),
+          /* @__PURE__ */ c("polyline", { points: l.line, fill: "none", stroke: "var(--lcsc-line)", strokeWidth: "2", strokeLinejoin: "round", strokeLinecap: "round", vectorEffect: "non-scaling-stroke" }),
+          l.points.map((m, i) => /* @__PURE__ */ c("circle", { cx: m.x, cy: m.y, r: n === i ? "5" : "3.4", fill: M(m.r), stroke: "#fff", strokeWidth: "1.5", vectorEffect: "non-scaling-stroke" }, `pt-${i}`)),
+          l.points.map((m, i) => /* @__PURE__ */ c("circle", { cx: m.x, cy: m.y, r: "9", fill: "transparent", style: { cursor: "pointer" }, onMouseEnter: () => d(i), onMouseLeave: () => d((u) => u === i ? null : u) }, `hit-${i}`))
+        ] }),
+        n != null && e[n] && /* @__PURE__ */ c(Le, { entry: e[n], oldRating: l.points[n].oldRating, newRating: l.points[n].r, delta: l.points[n].delta, leftPct: l.points[n].x / 400 * 100, topPct: l.points[n].y / 150 * 100 })
       ] })
     ] }),
-    /* @__PURE__ */ c("div", { className: "lcsc-graph-labels", children: [
-      /* @__PURE__ */ t("span", { children: K(((b = u.contest) == null ? void 0 : b.startTime) || u.startTime) }),
-      /* @__PURE__ */ c("span", { className: "lcsc-graph-contests", children: [
+    /* @__PURE__ */ s("div", { className: "lcsc-graph-labels", children: [
+      /* @__PURE__ */ c("span", { children: ae(((g = a.contest) == null ? void 0 : g.startTime) || a.startTime) }),
+      /* @__PURE__ */ s("span", { className: "lcsc-graph-contests", children: [
         e.length,
         " contests"
       ] }),
-      /* @__PURE__ */ t("span", { children: K(((y = x.contest) == null ? void 0 : y.startTime) || x.startTime) })
+      /* @__PURE__ */ c("span", { children: ae(((w = y.contest) == null ? void 0 : w.startTime) || y.startTime) })
     ] })
   ] });
 }
-function pt({ entry: e, oldRating: d, newRating: a, delta: s, leftPct: m, topPct: k }) {
-  var h, v;
-  const r = s >= 0, p = k < 38, u = m < 22 ? "left" : m > 78 ? "right" : "center", x = u === "left" ? "0" : u === "right" ? "-100%" : "-50%", b = p ? "12px" : "calc(-100% - 12px)", y = ((h = e.contest) == null ? void 0 : h.title) || e.contestTitle || "Contest", o = ((v = e.contest) == null ? void 0 : v.startTime) || e.startTime, n = e.ranking, l = e.problemsSolved, f = e.totalProblems;
-  return /* @__PURE__ */ c(
-    "div",
-    {
-      className: "lcsc-tip",
-      style: { left: `${m}%`, top: `${k}%`, transform: `translate(${x}, ${b})` },
-      children: [
-        /* @__PURE__ */ t("div", { className: "lcsc-tip-title", children: y }),
-        /* @__PURE__ */ c("div", { className: "lcsc-tip-row", children: [
-          /* @__PURE__ */ t("span", { children: "Rating" }),
-          /* @__PURE__ */ c("span", { children: [
-            Math.round(d),
-            " → ",
-            /* @__PURE__ */ t("strong", { style: { color: F(a) }, children: Math.round(a) }),
-            " ",
-            /* @__PURE__ */ c("span", { className: r ? "lcsc-tip-up" : "lcsc-tip-down", children: [
-              "(",
-              r ? "+" : "",
-              Math.round(s),
-              ")"
-            ] })
-          ] })
-        ] }),
-        n != null && /* @__PURE__ */ c("div", { className: "lcsc-tip-row", children: [
-          /* @__PURE__ */ t("span", { children: "Rank" }),
-          /* @__PURE__ */ c("span", { children: [
-            "#",
-            n
-          ] })
-        ] }),
-        l != null && /* @__PURE__ */ c("div", { className: "lcsc-tip-row", children: [
-          /* @__PURE__ */ t("span", { children: "Solved" }),
-          /* @__PURE__ */ c("span", { children: [
-            l,
-            "/",
-            f || 4
-          ] })
-        ] }),
-        o && /* @__PURE__ */ c("div", { className: "lcsc-tip-row", children: [
-          /* @__PURE__ */ t("span", { children: "Date" }),
-          /* @__PURE__ */ t("span", { children: ft(o) })
+function Le({ entry: e, oldRating: r, newRating: o, delta: t, leftPct: n, topPct: d }) {
+  var v, b;
+  const l = t >= 0, h = d < 38, a = n < 22 ? "left" : n > 78 ? "right" : "center", y = a === "left" ? "0" : a === "right" ? "-100%" : "-50%", g = h ? "12px" : "calc(-100% - 12px)", w = ((v = e.contest) == null ? void 0 : v.title) || e.contestTitle || "Contest", m = ((b = e.contest) == null ? void 0 : b.startTime) || e.startTime, i = e.ranking, u = e.problemsSolved, f = e.totalProblems;
+  return /* @__PURE__ */ s("div", { className: "lcsc-tip", style: { left: `${n}%`, top: `${d}%`, transform: `translate(${y}, ${g})` }, children: [
+    /* @__PURE__ */ c("div", { className: "lcsc-tip-title", children: w }),
+    /* @__PURE__ */ s("div", { className: "lcsc-tip-row", children: [
+      /* @__PURE__ */ c("span", { children: "Rating" }),
+      /* @__PURE__ */ s("span", { children: [
+        Math.round(r),
+        " → ",
+        /* @__PURE__ */ c("strong", { style: { color: M(o) }, children: Math.round(o) }),
+        " ",
+        /* @__PURE__ */ s("span", { className: l ? "lcsc-tip-up" : "lcsc-tip-down", children: [
+          "(",
+          l ? "+" : "",
+          Math.round(t),
+          ")"
         ] })
-      ]
-    }
-  );
+      ] })
+    ] }),
+    i != null && /* @__PURE__ */ s("div", { className: "lcsc-tip-row", children: [
+      /* @__PURE__ */ c("span", { children: "Rank" }),
+      /* @__PURE__ */ s("span", { children: [
+        "#",
+        i
+      ] })
+    ] }),
+    u != null && /* @__PURE__ */ s("div", { className: "lcsc-tip-row", children: [
+      /* @__PURE__ */ c("span", { children: "Solved" }),
+      /* @__PURE__ */ s("span", { children: [
+        u,
+        "/",
+        f || 4
+      ] })
+    ] }),
+    m && /* @__PURE__ */ s("div", { className: "lcsc-tip-row", children: [
+      /* @__PURE__ */ c("span", { children: "Date" }),
+      /* @__PURE__ */ c("span", { children: Fe(m) })
+    ] })
+  ] });
 }
-function K(e) {
+function ae(e) {
   return e ? new Date(e * 1e3).toLocaleDateString(void 0, { month: "short", year: "numeric" }) : "";
 }
-function ft(e) {
+function Fe(e) {
   return e ? new Date(e * 1e3).toLocaleDateString(void 0, { month: "short", day: "numeric", year: "numeric" }) : "";
 }
 export {
-  bt as LeetcodeCard,
-  bt as default,
-  O as difficultyColor,
-  vt as difficultyList,
-  gt as rankColor,
-  xt as rankFromRating,
-  F as ratingColor,
-  rt as ratingTierName
+  De as LeetcodeCard,
+  De as default,
+  X as difficultyColor,
+  Ie as difficultyList,
+  Te as rankColor,
+  Pe as rankFromRating,
+  M as ratingColor,
+  ye as ratingTierName
 };
 //# sourceMappingURL=leetcode-stats-card.js.map
