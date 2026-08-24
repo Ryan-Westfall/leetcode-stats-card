@@ -5,5 +5,5 @@ workers_dev = true
 
 # Optional: custom domain
 # routes = [
-#   { pattern = "leetcode-api.ryan-westfall.info/*", zone_name = "ryan-westfall.info" }
+#   { pattern = "api.yourdomain.com/*", zone_name = "yourdomain.com" }
 # ]

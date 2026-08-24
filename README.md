@@ -6,8 +6,6 @@ ships its own styles, and handles caching, rate-limit retry, and singleflight de
 so you don't hit `429 Too Many Requests`. Mirrors the design of
 [codeforces-stats-card](https://github.com/Ryan-Westfall/codeforces-stats-card).
 
-<img src="assets/leetcode.png" alt="LeetCode stats card preview" width="440" /> <!-- placeholder -->
-
 ## Features
 
 - 🔢 **Attempted / solved / acceptance**
@@ -29,13 +27,15 @@ so you don't hit `429 Too Many Requests`. Mirrors the design of
 **Our first version** used `alfa-leetcode-api.onrender.com` directly from browser:
 - 3 req/load, no cache, shared 120 req/hour, shared IP → 429
 
-**Fix:** Self-host a proxy (like leetcard) + client cache, OR use our hosted worker.
+**Fix:** Self-host a proxy (like leetcard) + client cache.
 
-## Quick Start – 3 options for library users
+## Quick Start – Choose your proxy
 
-### Option 1: Easiest – Use our hosted Cloudflare Worker (global cache, low 429 risk)
+By default, the card uses the **public shared proxy** (`https://alfa-leetcode-api.onrender.com`, 120 req/hour, may 429). For production, you should provide your **own** proxy via `apiBase` prop.
 
-Deploy our worker once, or use the public one we host (if available):
+### Option 1: Deploy your own Cloudflare Worker (recommended, global cache, free)
+
+Same strategy as leetcard:
 
 ```bash
 cd worker
@@ -49,36 +49,12 @@ Then:
 <LeetcodeCard username="Ryan-Westfall" apiBase="https://leetcode-stats-card.<your>.workers.dev" />
 ```
 
-The card's **default fallback chain** already tries:
-1. `/api/leetcode` (your own same-origin proxy)
-2. `https://leetcode-stats-card.ryan-westfall.workers.dev` (our hosted worker, global cache)
-3. `https://alfa-leetcode-api.onrender.com` (shared public, 120/hr, may 429)
+See `worker/README.md` for details.
 
-So even without `apiBase`, if you don't have `/api/leetcode`, it will try hosted worker → alfa.
+### Option 2: Self-host on your website (Netlify/Vercel/Vite)
 
-Want to change fallbacks?
-```jsx
-<LeetcodeCard
-  username="Ryan-Westfall"
-  apiBase="/api/leetcode"
-  fallbackApiBases={[
-    "https://your-worker.workers.dev",
-    "https://alfa-leetcode-api.onrender.com"
-  ]}
-/>
-```
+If your site is on Netlify, copy `examples/netlify/functions/leetcode.js` to your site's `netlify/functions/leetcode.js` and add to `netlify.toml`:
 
-One-click deploys:
-
-- **Cloudflare Workers**: `cd worker && npx wrangler deploy` (free 100k req/day) – see `worker/README.md`
-- **Netlify Functions**: copy `examples/netlify/functions/leetcode.js` to your site, add redirect in `netlify.toml` (see `examples/README.md`)
-- **Vercel**: copy `examples/vercel/api/leetcode.js` to `api/leetcode.js` (see `examples/README.md`)
-
-### Option 2: Self-host on your website (recommended if you already have Netlify/Vercel site)
-
-If your site is on Netlify (like the demo website), add:
-
-`netlify/functions/leetcode.js` (copy from `examples/netlify/...`) and in `netlify.toml`:
 ```toml
 [[redirects]]
   from = "/api/leetcode"
@@ -92,26 +68,41 @@ If your site is on Netlify (like the demo website), add:
   force = true
 ```
 
-Then default works:
+Then:
 ```jsx
-<LeetcodeCard username="Ryan-Westfall" /> // uses /api/leetcode
+<LeetcodeCard username="Ryan-Westfall" apiBase="/api/leetcode" />
 ```
 
-Same for Vercel (`api/leetcode.js`) or Vite local dev (middleware in `vite.config.js`).
+Same for Vercel (`examples/vercel/api/leetcode.js` → `api/leetcode.js`) and Vite local dev (middleware in `examples/`).
 
-Viewer IP does **NOT** count against LeetCode – only your serverless function's IP does, and it's cached 5 min globally, so low risk.
+Viewer IP does **NOT** count against LeetCode – only your serverless function's IP does, and it's cached 5 min globally.
 
 ### Option 3: Public shared proxy (demos only, 429 risk)
 
+Default, no setup:
 ```jsx
-<LeetcodeCard username="Ryan-Westfall" apiBase="https://alfa-leetcode-api.onrender.com" />
+<LeetcodeCard username="Ryan-Westfall" />
+// uses https://alfa-leetcode-api.onrender.com
 ```
 
-- 120 req/hour per viewer IP
-- Shared upstream IP → may 429 globally
+- 120 req/hour per IP, shared upstream → may 429
 - Client cache helps, but not for first load or many visitors
 
 **No auth needed** – public LeetCode data is unauthenticated, just needs proper headers server-side.
+
+Want fallback chain?
+```jsx
+<LeetcodeCard
+  username="Ryan-Westfall"
+  apiBase="/api/leetcode"
+  fallbackApiBases={[
+    "https://your-worker.workers.dev",
+    "https://alfa-leetcode-api.onrender.com"
+  ]}
+/>
+```
+
+See `examples/README.md` for all platforms.
 
 ## Install
 
@@ -131,7 +122,7 @@ React 17+ peer dep.
 import { LeetcodeCard } from 'leetcode-stats-card';
 
 export default function App() {
-  return <LeetcodeCard username="Ryan-Westfall" />;
+  return <LeetcodeCard username="Ryan-Westfall" apiBase="/api/leetcode" />;
 }
 ```
 
@@ -145,8 +136,8 @@ Designed to fill container – give it a sized wrapper (grid/flex cell).
 | `handle` | `string` | — | Alias for username. |
 | `title` | `string` | `'LeetCode'` | Heading |
 | `showRank` | `boolean` | `true` | Show top % / ranking |
-| `apiBase` | `string` | `'/api/leetcode'` | Primary proxy URL. Fallback chain tries hosted worker + alfa if 404/429 |
-| `fallbackApiBases` | `string[]` | `[HOSTED_WORKER, alfa]` | Fallback list |
+| `apiBase` | `string` | `'https://alfa-leetcode-api.onrender.com'` | Proxy URL. For production, pass your own (`/api/leetcode` or worker URL). |
+| `fallbackApiBases` | `string[]` | `[]` | Fallback list if primary fails |
 | `cacheTTL` | `number` | `300000` | Client cache TTL ms |
 | `className` | `string` | `''` | Extra classes |
 | `style` | `CSSProperties` | — | Inline styles |
