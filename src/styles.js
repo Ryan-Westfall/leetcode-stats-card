@@ -119,15 +119,6 @@ a.lcsc-card:hover .lcsc-arrow { transform: translateX(4px); color: var(--lcsc-fg
   font-variant-numeric: tabular-nums;
   color: var(--lcsc-fg);
 }
-.lcsc-dist-total {
-  flex: 0 0 auto;
-  text-align: right;
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: var(--lcsc-muted);
-  font-variant-numeric: tabular-nums;
-  margin-left: 0.25rem;
-}
 .lcsc-dist-empty { font-size: 0.85rem; color: var(--lcsc-muted); }
 
 /* Section 3 — contest rating (current + max, no surface box) */

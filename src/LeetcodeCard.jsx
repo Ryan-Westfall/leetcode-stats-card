@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { injectStyles } from './styles.js';
-import { ratingColor, difficultyColor } from './ranks.js';
+import { difficultyColor } from './ranks.js';
 
 const DEFAULT_API_BASE = 'https://alfa-leetcode-api.onrender.com';
 // No default fallbacks – users should provide their own via fallbackApiBases prop
@@ -449,10 +449,6 @@ export default function LeetcodeCard({
   const mediumSolved = profile.mediumSolved ?? solved?.mediumSolved ?? 0;
   const hardSolved = profile.hardSolved ?? solved?.hardSolved ?? 0;
 
-  const totalEasy = profile.totalEasy ?? 961;
-  const totalMedium = profile.totalMedium ?? 2105;
-  const totalHard = profile.totalHard ?? 967;
-
   const ranking = profile.ranking ?? null;
 
   const totalSubmissionNum = solved?.totalSubmissionNum || profile.totalSubmissions || profile.totalSubmissionNum || [];
@@ -475,9 +471,9 @@ export default function LeetcodeCard({
   const maxRating = Math.round(maxRatingRaw);
 
   const buckets = [
-    { label: 'Easy', count: easySolved, total: totalEasy, color: difficultyColor('Easy') },
-    { label: 'Medium', count: mediumSolved, total: totalMedium, color: difficultyColor('Medium') },
-    { label: 'Hard', count: hardSolved, total: totalHard, color: difficultyColor('Hard') },
+    { label: 'Easy', count: easySolved, color: difficultyColor('Easy') },
+    { label: 'Medium', count: mediumSolved, color: difficultyColor('Medium') },
+    { label: 'Hard', count: hardSolved, color: difficultyColor('Hard') },
   ];
 
   return (
@@ -515,13 +511,13 @@ export default function LeetcodeCard({
                 {showRank && contestTopPercentage != null && (
                   <>
                     {' · '}
-                    <span style={{ color: ratingColor(contestRating) }}>Top {contestTopPercentage}%</span>
+                    <span style={{ color: 'var(--lcsc-line)' }}>Top {contestTopPercentage}%</span>
                   </>
                 )}
                 {showRank && contestTopPercentage == null && ranking && (
                   <>
                     {' · '}
-                    <span style={{ color: ratingColor(contestRating) }}>#{ranking}</span>
+                    <span style={{ color: 'var(--lcsc-line)' }}>#{ranking}</span>
                   </>
                 )}
               </span>
@@ -551,7 +547,6 @@ function Distribution({ buckets }) {
             <span className="lcsc-dist-fill" style={{ width: `${(b.count / max) * 100}%`, background: b.color }} />
           </span>
           <span className="lcsc-dist-count">{b.count}</span>
-          {b.total ? <span className="lcsc-dist-total">/ {b.total}</span> : null}
         </div>
       ))}
     </div>
@@ -603,7 +598,6 @@ function RatingGraph({ history }) {
     return { lo, hi, points, line, area, y, baseY, ticks };
   }, [history]);
   if (!model) return <div className="lcsc-graph-empty">No rated contests yet.</div>;
-  const bands = [{from:0,to:1200,color:'#cccccc'},{from:1200,to:1400,color:'#77ff77'},{from:1400,to:1600,color:'#77ddbb'},{from:1600,to:1900,color:'#aaaaff'},{from:1900,to:2100,color:'#ff88ff'},{from:2100,to:2400,color:'#ffcc88'},{from:2400,to:4000,color:'#ff7777'}];
   const first = history[0], last = history[history.length - 1];
   return (
     <div className="lcsc-graph-wrap">
@@ -612,11 +606,10 @@ function RatingGraph({ history }) {
         <div className="lcsc-graph-svg-wrap">
           <svg className="lcsc-graph" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="LeetCode contest rating history">
             <defs><linearGradient id="lcsc-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--lcsc-line)" stopOpacity="0.35"/><stop offset="100%" stopColor="var(--lcsc-line)" stopOpacity="0"/></linearGradient></defs>
-            {bands.map((b,i)=>{const top=Math.min(model.hi,b.to),bottom=Math.max(model.lo,b.from);if(top<=bottom)return null;const yTop=model.y(top),yBottom=model.y(bottom);return <rect key={i} x={0} y={yTop} width={W} height={Math.max(0,yBottom-yTop)} fill={b.color} opacity="0.28"/>})}
             <polygon points={model.area} fill="url(#lcsc-area)"/>
-            {model.points.map((p,i)=><line key={`stem-${i}`} x1={p.x} y1={p.y} x2={p.x} y2={model.baseY} stroke={ratingColor(p.r)} strokeWidth="1" strokeOpacity="0.28" vectorEffect="non-scaling-stroke"/>)}
+            {model.points.map((p,i)=><line key={`stem-${i}`} x1={p.x} y1={p.y} x2={p.x} y2={model.baseY} stroke="var(--lcsc-line)" strokeWidth="1" strokeOpacity="0.28" vectorEffect="non-scaling-stroke"/>)}
             <polyline points={model.line} fill="none" stroke="var(--lcsc-line)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
-            {model.points.map((p,i)=><circle key={`pt-${i}`} cx={p.x} cy={p.y} r={hover===i?'5':'3.4'} fill={ratingColor(p.r)} stroke="#fff" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>)}
+            {model.points.map((p,i)=><circle key={`pt-${i}`} cx={p.x} cy={p.y} r={hover===i?'5':'3.4'} fill="var(--lcsc-line)" stroke="#fff" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>)}
             {model.points.map((p,i)=><circle key={`hit-${i}`} cx={p.x} cy={p.y} r="9" fill="transparent" style={{cursor:'pointer'}} onMouseEnter={()=>setHover(i)} onMouseLeave={()=>setHover((h)=>(h===i?null:h))}/>)}
           </svg>
           {hover!=null && history[hover] && <ContestTooltip entry={history[hover]} oldRating={model.points[hover].oldRating} newRating={model.points[hover].r} delta={model.points[hover].delta} leftPct={(model.points[hover].x/W)*100} topPct={(model.points[hover].y/H)*100}/>}
@@ -634,7 +627,7 @@ function ContestTooltip({ entry, oldRating, newRating, delta, leftPct, topPct })
   return (
     <div className="lcsc-tip" style={{ left: `${leftPct}%`, top: `${topPct}%`, transform: `translate(${tx}, ${ty})` }}>
       <div className="lcsc-tip-title">{contestName}</div>
-      <div className="lcsc-tip-row"><span>Rating</span><span>{Math.round(oldRating)} → <strong style={{ color: ratingColor(newRating) }}>{Math.round(newRating)}</strong> <span className={up?'lcsc-tip-up':'lcsc-tip-down'}>({up?'+':''}{Math.round(delta)})</span></span></div>
+      <div className="lcsc-tip-row"><span>Rating</span><span>{Math.round(oldRating)} → <strong style={{ color: 'var(--lcsc-line)' }}>{Math.round(newRating)}</strong> <span className={up?'lcsc-tip-up':'lcsc-tip-down'}>({up?'+':''}{Math.round(delta)})</span></span></div>
       {rank!=null && <div className="lcsc-tip-row"><span>Rank</span><span>#{rank}</span></div>}
       {problemsSolved!=null && <div className="lcsc-tip-row"><span>Solved</span><span>{problemsSolved}/{totalProblems||4}</span></div>}
       {startTime && <div className="lcsc-tip-row"><span>Date</span><span>{formatFullDate(startTime)}</span></div>}
