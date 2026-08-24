@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { injectStyles } from './styles.js';
 import { difficultyColor } from './ranks.js';
+import { LEETCODE_LOGO } from './logo.js';
 
 const DEFAULT_API_BASE = 'https://alfa-leetcode-api.onrender.com';
 // No default fallbacks – users should provide their own via fallbackApiBases prop
@@ -455,10 +456,12 @@ export default function LeetcodeCard({
   const acSubmissionNum = solved?.acSubmissionNum || profile.acSubmissionNum || [];
   const attemptedEntry = Array.isArray(totalSubmissionNum) ? totalSubmissionNum.find((d) => d.difficulty === 'All') : null;
   const attempted = attemptedEntry?.count ?? profile.attempted ?? totalSolved;
-  const totalSubs = attemptedEntry?.submissions ?? profile.totalSubmissionsCount ?? 0;
   const acEntry = Array.isArray(acSubmissionNum) ? acSubmissionNum.find((d) => d.difficulty === 'All') : null;
-  const acSubs = acEntry?.submissions ?? profile.acSubmissionsCount ?? 0;
-  const acceptance = totalSubs ? Math.round((acSubs / totalSubs) * 100) : (profile.acceptance ?? 0);
+  // Acceptance = problems accepted / problems attempted, so it lines up with the
+  // Attempted and Solved figures shown beside it.
+  const accepted = acEntry?.count ?? totalSolved;
+  const acceptanceRaw = attempted ? (accepted / attempted) * 100 : 0;
+  const acceptance = Number.isInteger(acceptanceRaw) ? acceptanceRaw : Number(acceptanceRaw.toFixed(1));
 
   const contestRatingRaw = contest?.contestRating ?? profile.contestRating ?? 0;
   const contestRating = Math.round(contestRatingRaw);
@@ -565,13 +568,8 @@ function Header({ title, handle, profileUrl }) {
 }
 
 function LeetcodeLogo() {
-  return (
-    <svg className="lcsc-logo" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none">
-      <path d="M8 6 L3 12 L8 18" stroke="#282828" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M13.5 4 L10.5 20" stroke="#FFA116" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M16 6 L21 12 L16 18" stroke="#282828" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  // Intrinsic 75x88, scaled to 20px tall so the aspect ratio is preserved.
+  return <img className="lcsc-logo" src={LEETCODE_LOGO} width="17" height="20" alt="" aria-hidden="true" />;
 }
 
 function RatingGraph({ history }) {
