@@ -1,6 +1,6 @@
 {
   "name": "leetcode-stats-card",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A self-contained React card that shows a LeetCode user's solved stats and contest-rating history graph. Just pass a username.",
   "type": "module",
   "main": "./dist/leetcode-stats-card.cjs",
