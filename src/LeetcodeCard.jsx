@@ -3,7 +3,13 @@ import { injectStyles } from './styles.js';
 import { ratingColor, difficultyColor } from './ranks.js';
 
 const DEFAULT_API_BASE = '/api/leetcode';
-const FALLBACK_API_BASE = 'https://alfa-leetcode-api.onrender.com';
+// Public hosted proxy (Cloudflare Worker) – deploy your own from worker/ and update this URL,
+// or override via apiBase prop. Falls back to alfa if unreachable.
+const HOSTED_PROXY_BASE = 'https://leetcode-stats-card.ryan-westfall.workers.dev';
+const FALLBACK_API_BASES = [
+  HOSTED_PROXY_BASE,
+  'https://alfa-leetcode-api.onrender.com',
+];
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes, matches leetcard Cloudflare cache
 
 // In-memory cache: Map<cacheKey, {data, timestamp, promise}>
@@ -120,15 +126,38 @@ function fetchSingleflight(key, fn) {
 /**
  * Fetch all LeetCode data for a user, with caching, singleflight, retry, and fallback.
  * Tries primary apiBase first (default /api/leetcode which should be your own Netlify/Vite proxy),
- * falls back to alfa-leetcode-api if primary fails with 404.
+ * then hosted Cloudflare Worker, then alfa-leetcode-api public proxy.
  */
-async function fetchUserData(user, apiBase, signal) {
+async function fetchUserData(user, apiBase, signal, fallbackApiBases = FALLBACK_API_BASES) {
   const enc = encodeURIComponent(user);
 
-  // 1. Try custom combined endpoint (our Netlify function / Vite proxy)
-  //    Expected format: GET /api/leetcode?username=xxx  ->  {profile, solved, contest} or unified data
-  //    OR GET /api/leetcode/<username>  -> same
-  const isCustomApi = !apiBase.includes('alfa-leetcode-api') && !apiBase.includes('leetcode-stats-api');
+  // Helper to try a list of bases in order
+  async function tryFallbacks() {
+    let lastErr;
+    for (const base of fallbackApiBases) {
+      if (!base) continue;
+      try {
+        // Hosted worker is a custom unified API (same as /api/leetcode), alfa is separate endpoints
+        const isAlfa = base.includes('alfa-leetcode-api') || base.includes('leetcode-stats-api');
+        if (isAlfa) {
+          return await fetchFromAlfa(user, base, signal);
+        } else {
+          // Try hosted worker as custom API
+          const url = base.includes('?') ? `${base}&username=${enc}` : `${base.replace(/\/$/, '')}?username=${enc}`;
+          const data = await fetchSingleflight(url, () => fetchJSON(url, signal, 2));
+          return normalizeCustomResponse(data, user);
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+        lastErr = err;
+        continue;
+      }
+    }
+    throw lastErr || new Error('All fallback APIs failed');
+  }
+
+  // 1. Try custom combined endpoint (our Netlify function / Vite proxy / Cloudflare Worker)
+  const isCustomApi = !apiBase.includes('alfa-leetcode-api') && !apiBase.includes('leetcode-stats-api') && !apiBase.includes('workers.dev');
 
   if (isCustomApi) {
     const urlWithQuery = apiBase.includes('?')
@@ -169,14 +198,18 @@ async function fetchUserData(user, apiBase, signal) {
       }
     }
 
-    // Fallback to alfa if custom API not available (404 or network)
+    // Fallback chain: hosted worker -> alfa
     try {
-      return await fetchFromAlfa(user, FALLBACK_API_BASE, signal);
+      return await tryFallbacks();
     } catch (fallbackErr) {
       if (fallbackErr.name === 'AbortError') throw fallbackErr;
-      // Re-throw original custom error if fallback also fails, but prefer fallback error
       throw fallbackErr;
     }
+  } else if (apiBase.includes('workers.dev')) {
+    // Direct hosted worker call
+    const url = apiBase.includes('?') ? `${apiBase}&username=${enc}` : `${apiBase.replace(/\/$/, '')}?username=${enc}`;
+    const data = await fetchSingleflight(url, () => fetchJSON(url, signal, 2));
+    return normalizeCustomResponse(data, user);
   } else {
     return fetchFromAlfa(user, apiBase, signal);
   }
@@ -259,10 +292,11 @@ function normalizeCustomResponse(data, user) {
  * Mirrors codeforces-stats-card in style and API.
  *
  * Data fetching:
- * - By default, tries `/api/leetcode?username=...` (your own serverless proxy, e.g. Netlify Function or Vite middleware)
+ * - By default, tries `/api/leetcode?username=...` (your own serverless proxy, e.g. Netlify/Vercel/Cloudflare)
  *   which should query LeetCode GraphQL server-side and cache for 5 minutes (like leetcard.jacoblin.cool).
  *   This avoids CORS and shared rate limits.
- * - Falls back to `https://alfa-leetcode-api.onrender.com` (public shared proxy, 120 req/hour limit) if custom API 404s.
+ * - Falls back to hosted Cloudflare Worker (global cache, low 429 risk), then to
+ *   `https://alfa-leetcode-api.onrender.com` (public shared proxy, 120 req/hour limit).
  * - Implements client cache (memory + localStorage, 5 min TTL), singleflight dedupe, and retry with exponential backoff on 429.
  *
  * @param {object} props
@@ -270,7 +304,8 @@ function normalizeCustomResponse(data, user) {
  * @param {string} [props.handle]          Alias for username.
  * @param {string} [props.title]           Card title. Default 'LeetCode'.
  * @param {boolean} [props.showRank]       Show ranking / top % next to rating. Default true.
- * @param {string} [props.apiBase]         Base URL for LeetCode proxy API. Default '/api/leetcode' (custom proxy), fallback to alfa.
+ * @param {string} [props.apiBase]         Base URL for proxy. Default '/api/leetcode', fallback chain includes hosted worker + alfa.
+ * @param {string[]} [props.fallbackApiBases] Custom fallback list. Default [HOSTED_WORKER, alfa].
  * @param {number} [props.cacheTTL]        Cache TTL in ms. Default 300000 (5 min).
  * @param {string} [props.className]       Extra class names for the root element.
  * @param {React.CSSProperties} [props.style] Inline styles for the root element.
@@ -281,6 +316,7 @@ export default function LeetcodeCard({
   title = 'LeetCode',
   showRank = true,
   apiBase = DEFAULT_API_BASE,
+  fallbackApiBases = FALLBACK_API_BASES,
   cacheTTL = CACHE_TTL_MS,
   className = '',
   style,
@@ -319,7 +355,7 @@ export default function LeetcodeCard({
 
     (async () => {
       try {
-        const data = await fetchUserData(user, apiBase, signal);
+        const data = await fetchUserData(user, apiBase, signal, fallbackApiBases);
         writeMemoryCache(apiBase, user, data);
         writeLocalCache(apiBase, user, data);
         if (!signal.aborted) {
@@ -344,13 +380,30 @@ export default function LeetcodeCard({
           }
         } catch {}
 
-        // Try fallback API if primary was custom and failed with 429
-        if (apiBase !== FALLBACK_API_BASE && err.message.includes('429')) {
+        // Try fallback chain if primary failed
+        if (err.message.includes('429') || err.message.includes('404')) {
           try {
-            const fallbackData = await fetchFromAlfa(user, FALLBACK_API_BASE, signal);
-            writeMemoryCache(apiBase, user, fallbackData);
-            setState({ status: 'ready', ...fallbackData, fromCache: false });
-            return;
+            const bases = Array.isArray(fallbackApiBases) ? fallbackApiBases : FALLBACK_API_BASES;
+            let lastErr2;
+            for (const base of bases) {
+              try {
+                const isAlfa = base.includes('alfa-leetcode-api');
+                const fallbackData = isAlfa
+                  ? await fetchFromAlfa(user, base, signal)
+                  : await (async () => {
+                      const url = `${base.replace(/\/$/, '')}?username=${encodeURIComponent(user)}`;
+                      const data = await fetchSingleflight(url, () => fetchJSON(url, signal, 2));
+                      return normalizeCustomResponse(data, user);
+                    })();
+                writeMemoryCache(apiBase, user, fallbackData);
+                setState({ status: 'ready', ...fallbackData, fromCache: false });
+                return;
+              } catch (e) {
+                lastErr2 = e;
+                continue;
+              }
+            }
+            if (lastErr2) throw lastErr2;
           } catch {}
         }
 
@@ -364,7 +417,7 @@ export default function LeetcodeCard({
     })();
 
     return () => controller.abort();
-  }, [user, apiBase, cacheTTL]);
+  }, [user, apiBase, fallbackApiBases, cacheTTL]);
 
   const rootClass = `lcsc-card ${className}`.trim();
   const profileUrl = `https://leetcode.com/u/${encodeURIComponent(user || '')}/`;

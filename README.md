@@ -6,90 +6,126 @@ ships its own styles, and handles caching, rate-limit retry, and singleflight de
 so you don't hit `429 Too Many Requests`. Mirrors the design of
 [codeforces-stats-card](https://github.com/Ryan-Westfall/codeforces-stats-card).
 
+<img src="assets/leetcode.png" alt="LeetCode stats card preview" width="440" /> <!-- placeholder -->
+
 ## Features
 
-- 🔢 **Attempted / solved / acceptance** counts from the user's submissions
-- 📊 **Solved-by-difficulty distribution** — Easy / Medium / Hard with LeetCode's
-  official colors and solved/total counts
-- 🎖️ **Current & max contest rating** with top-percentage colored by rating tier
-- 📈 **Contest-rating graph** with rating-tier color bands, a per-contest marker
-  for every competition, and a hover tooltip showing the contest name, rank,
-  rating change, problems solved, and date
-- 🎨 Zero CSS imports — styles self-inject once into `<head>`
-- 📦 No runtime dependencies beyond React (peer dependency)
-- 🧠 Built-in client cache (memory + `localStorage`, 5 min TTL), request dedupe,
-  and exponential backoff retry on `429`
+- 🔢 **Attempted / solved / acceptance**
+- 📊 **Solved-by-difficulty** (Easy/Medium/Hard with official LeetCode colors)
+- 🎖️ **Current & max contest rating** with top % colored by tier
+- 📈 **Contest-rating graph** with tier bands, per-contest markers, hover tooltip
+- 🎨 Zero CSS imports – self-injecting styles
+- 📦 No runtime deps beyond React
+- 🧠 Client cache (memory + localStorage, 5 min), request dedupe, retry on 429
 
-## Why 429? How the old `leetcard.jacoblin.cool` worked
+## How it avoids 429 (and how leetcard.jacoblin.cool worked)
 
-The old card you removed:
+**leetcard** is a Cloudflare Worker that:
+1. Queries LeetCode GraphQL server-side (no CORS, proper UA)
+2. Caches globally for 300s (`caches.open("leetcode")`)
+3. Sets `Cache-Control: public, max-age=300` on SVG – browsers/CDN cache 5 min
+4. So 1000 visitors = 1 request to LeetCode per 5 min
 
-```jsx
-<img src="https://leetcard.jacoblin.cool/Ryan-Westfall?theme=light&ext=contest" />
+**Our first version** used `alfa-leetcode-api.onrender.com` directly from browser:
+- 3 req/load, no cache, shared 120 req/hour, shared IP → 429
+
+**Fix:** Self-host a proxy (like leetcard) + client cache, OR use our hosted worker.
+
+## Quick Start – 3 options for library users
+
+### Option 1: Easiest – Use our hosted Cloudflare Worker (global cache, low 429 risk)
+
+Deploy our worker once, or use the public one we host (if available):
+
+```bash
+cd worker
+npx wrangler login
+npx wrangler deploy
+# -> https://leetcode-stats-card.<your>.workers.dev
 ```
 
-is a **Cloudflare Worker** that:
+Then:
+```jsx
+<LeetcodeCard username="Ryan-Westfall" apiBase="https://leetcode-stats-card.<your>.workers.dev" />
+```
 
-1. Queries LeetCode's GraphQL API **server-side** (no CORS issue, proper `User-Agent`/`Referer`)
-2. Uses Cloudflare's `caches.open("leetcode")` to cache the fetched data for **300 seconds** globally
-3. Sets `Cache-Control: public, max-age=300` on the SVG response, so browsers/CDN cache the image for 5 min
-4. Makes **only 1 GraphQL request per user per 5 minutes**, shared across *all* visitors
+The card's **default fallback chain** already tries:
+1. `/api/leetcode` (your own same-origin proxy)
+2. `https://leetcode-stats-card.ryan-westfall.workers.dev` (our hosted worker, global cache)
+3. `https://alfa-leetcode-api.onrender.com` (shared public, 120/hr, may 429)
 
-That means even if 1000 people view your site, LeetCode only sees 1 request every 5 minutes from Cloudflare's IP.
+So even without `apiBase`, if you don't have `/api/leetcode`, it will try hosted worker → alfa.
 
-Our first version used `https://alfa-leetcode-api.onrender.com` directly from the browser:
+Want to change fallbacks?
+```jsx
+<LeetcodeCard
+  username="Ryan-Westfall"
+  apiBase="/api/leetcode"
+  fallbackApiBases={[
+    "https://your-worker.workers.dev",
+    "https://alfa-leetcode-api.onrender.com"
+  ]}
+/>
+```
 
-- 3 requests per page load (`/userProfile`, `/solved`, `/contest`)
-- No caching
-- Shared free Render instance with a **120 req/hour** rate limit (`ratelimit: limit=120` header)
-- Shared upstream IP to LeetCode, so other users of alfa also count toward LeetCode's rate limit
+One-click deploys:
 
-That's why you saw `429`. You **do not need LeetCode auth** – public profile data is unauthenticated, just needs proper headers and caching.
+- **Cloudflare Workers**: `cd worker && npx wrangler deploy` (free 100k req/day) – see `worker/README.md`
+- **Netlify Functions**: copy `examples/netlify/functions/leetcode.js` to your site, add redirect in `netlify.toml` (see `examples/README.md`)
+- **Vercel**: copy `examples/vercel/api/leetcode.js` to `api/leetcode.js` (see `examples/README.md`)
 
-The fix (implemented) is the same strategy as leetcard:
+### Option 2: Self-host on your website (recommended if you already have Netlify/Vercel site)
 
-- **Self-host your own proxy** (Netlify Function / Vite middleware / Cloudflare Worker) that queries LeetCode GraphQL server-side and caches for 5 min
-- The React card defaults to `/api/leetcode?username=...` (your proxy), with fallback to alfa, plus client-side cache + retry
+If your site is on Netlify (like the demo website), add:
+
+`netlify/functions/leetcode.js` (copy from `examples/netlify/...`) and in `netlify.toml`:
+```toml
+[[redirects]]
+  from = "/api/leetcode"
+  to = "/.netlify/functions/leetcode"
+  status = 200
+  force = true
+[[redirects]]
+  from = "/api/leetcode/*"
+  to = "/.netlify/functions/leetcode?username=:splat"
+  status = 200
+  force = true
+```
+
+Then default works:
+```jsx
+<LeetcodeCard username="Ryan-Westfall" /> // uses /api/leetcode
+```
+
+Same for Vercel (`api/leetcode.js`) or Vite local dev (middleware in `vite.config.js`).
+
+Viewer IP does **NOT** count against LeetCode – only your serverless function's IP does, and it's cached 5 min globally, so low risk.
+
+### Option 3: Public shared proxy (demos only, 429 risk)
+
+```jsx
+<LeetcodeCard username="Ryan-Westfall" apiBase="https://alfa-leetcode-api.onrender.com" />
+```
+
+- 120 req/hour per viewer IP
+- Shared upstream IP → may 429 globally
+- Client cache helps, but not for first load or many visitors
+
+**No auth needed** – public LeetCode data is unauthenticated, just needs proper headers server-side.
 
 ## Install
-
-From npm:
 
 ```bash
 npm install leetcode-stats-card
 # or
 bun add leetcode-stats-card
-```
-
-Or straight from GitHub:
-
-```bash
+# or from GitHub
 bun add github:Ryan-Westfall/leetcode-stats-card
 ```
 
-React 17+ is a peer dependency.
+React 17+ peer dep.
 
 ## Usage
-
-### With self-hosted proxy (recommended, avoids 429)
-
-1. Add the Netlify Function (or Cloudflare Worker) from the website repo:
-   - `netlify/functions/leetcode.js` – queries `https://leetcode.com/graphql` with proper headers, caches 5 min, returns JSON
-   - Add redirect in `netlify.toml`:
-     ```toml
-     [[redirects]]
-       from = "/api/leetcode"
-       to = "/.netlify/functions/leetcode"
-       status = 200
-       force = true
-     [[redirects]]
-       from = "/api/leetcode/*"
-       to = "/.netlify/functions/leetcode?username=:splat"
-       status = 200
-       force = true
-     ```
-
-2. Use the card – it will automatically call `/api/leetcode`:
 
 ```jsx
 import { LeetcodeCard } from 'leetcode-stats-card';
@@ -99,33 +135,25 @@ export default function App() {
 }
 ```
 
-For local dev, add the Vite middleware in `vite.config.js` (see website repo's `vite.config.js` for example using `curl` fallback to respect corporate proxy).
-
-### Without proxy (quick start, may hit 429)
-
-```jsx
-<LeetcodeCard username="Ryan-Westfall" apiBase="https://alfa-leetcode-api.onrender.com" />
-```
-
-The card still has client cache + retry, but the shared alfa proxy has 120 req/hour.
+Designed to fill container – give it a sized wrapper (grid/flex cell).
 
 ## Props
 
-| Prop         | Type                  | Default           | Description                                                              |
-| ------------ | --------------------- | ----------------- | ------------------------------------------------------------------------ |
-| `username`   | `string`              | **(required)**    | The LeetCode username to display. Alias: `handle`.                     |
-| `handle`     | `string`              | —                 | Alias for `username`.                                                   |
-| `title`      | `string`              | `'LeetCode'`      | Card heading text.                                                       |
-| `showRank`   | `boolean`             | `true`            | Show top % / ranking next to the current rating.                       |
-| `apiBase`    | `string`              | `'/api/leetcode'` | Base URL for LeetCode proxy. Default tries your own proxy, falls back to alfa. |
-| `cacheTTL`   | `number`              | `300000` (5 min)  | Client cache TTL in ms.                                                  |
-| `className`  | `string`              | `''`              | Extra class names for the root element.                                  |
-| `style`      | `React.CSSProperties` | —                 | Inline styles for the root element.                                      |
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `username` | `string` | **required** | LeetCode username. Alias `handle`. |
+| `handle` | `string` | — | Alias for username. |
+| `title` | `string` | `'LeetCode'` | Heading |
+| `showRank` | `boolean` | `true` | Show top % / ranking |
+| `apiBase` | `string` | `'/api/leetcode'` | Primary proxy URL. Fallback chain tries hosted worker + alfa if 404/429 |
+| `fallbackApiBases` | `string[]` | `[HOSTED_WORKER, alfa]` | Fallback list |
+| `cacheTTL` | `number` | `300000` | Client cache TTL ms |
+| `className` | `string` | `''` | Extra classes |
+| `style` | `CSSProperties` | — | Inline styles |
 
 ## Styling
 
-Styles are injected once into `<head>` under `#lcsc-styles`. Everything is scoped
-to the `.lcsc-*` class namespace. You can override via CSS variables:
+Injections to `<head>` under `#lcsc-styles`, scoped `.lcsc-*`. Override via CSS variables:
 
 ```css
 .lcsc-card {
@@ -134,27 +162,25 @@ to the `.lcsc-*` class namespace. You can override via CSS variables:
 }
 ```
 
-Default line color is LeetCode orange (`#FFA116`) to distinguish from Codeforces blue.
+Default line is LeetCode orange `#FFA116` to distinguish from Codeforces blue.
 
 ## Data source
 
-Self-hosted proxy queries LeetCode's official GraphQL endpoint:
+Self-hosted proxy queries LeetCode GraphQL:
 
 ```graphql
-query getUserData($username: String!) {
-  allQuestionsCount { difficulty count }
-  matchedUser(username: $username) {
-    submitStatsGlobal { acSubmissionNum { difficulty count submissions } totalSubmissionNum { difficulty count submissions } }
-    profile { ranking }
+query getUserData($username:String!){
+  allQuestionsCount{difficulty count}
+  matchedUser(username:$username){
+    submitStatsGlobal{acSubmissionNum{difficulty count submissions} totalSubmissionNum{difficulty count submissions}}
+    profile{ranking}
   }
-  userContestRanking(username: $username) { attendedContestsCount rating globalRanking totalParticipants topPercentage }
-  userContestRankingHistory(username: $username) { attended trendDirection problemsSolved totalProblems rating ranking contest { title startTime } }
+  userContestRanking(username:$username){attendedContestsCount rating globalRanking totalParticipants topPercentage}
+  userContestRankingHistory(username:$username){attended trendDirection problemsSolved totalProblems rating ranking contest{title startTime}}
 }
 ```
 
-No API key, no auth, no LeetCode login required. Just proper `User-Agent` and `Referer` headers server-side, plus 5-minute cache.
-
-Fallback public proxy: [alfa-leetcode-api](https://alfa-leetcode-api.onrender.com) (120 req/hour, may 429).
+No key, no auth.
 
 ## License
 

@@ -1,0 +1,9 @@
+name = "leetcode-stats-card"
+main = "src/index.js"
+compatibility_date = "2024-08-01"
+workers_dev = true
+
+# Optional: custom domain
+# routes = [
+#   { pattern = "leetcode-api.ryan-westfall.info/*", zone_name = "ryan-westfall.info" }
+# ]
