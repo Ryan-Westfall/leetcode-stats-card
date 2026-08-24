@@ -312,7 +312,7 @@ export default function LeetcodeCard({
   title = 'LeetCode',
   showRank = true,
   apiBase = DEFAULT_API_BASE,
-  fallbackApiBases = [],
+  fallbackApiBases = FALLBACK_API_BASES,
   cacheTTL = CACHE_TTL_MS,
   className = '',
   style,
@@ -413,7 +413,8 @@ export default function LeetcodeCard({
     })();
 
     return () => controller.abort();
-  }, [user, apiBase, fallbackApiBases, cacheTTL]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, apiBase, cacheTTL, JSON.stringify(fallbackApiBases)]);
 
   const rootClass = `lcsc-card ${className}`.trim();
   const profileUrl = `https://leetcode.com/u/${encodeURIComponent(user || '')}/`;
