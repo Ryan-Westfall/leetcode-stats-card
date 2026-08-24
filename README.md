@@ -6,12 +6,16 @@ ships its own styles, and handles caching, rate-limit retry, and singleflight de
 so you don't hit `429 Too Many Requests`. Mirrors the design of
 [codeforces-stats-card](https://github.com/Ryan-Westfall/codeforces-stats-card).
 
+<p align="center">
+  <img src="assets/screenshot.png" alt="LeetCode stats card showing attempted, solved and acceptance counts, solved-by-difficulty bars, and a contest-rating history graph" width="420">
+</p>
+
 ## Features
 
-- 🔢 **Attempted / solved / acceptance**
+- 🔢 **Attempted / solved / acceptance** (acceptance = problems solved ÷ problems attempted)
 - 📊 **Solved-by-difficulty** (Easy/Medium/Hard with official LeetCode colors)
-- 🎖️ **Current & max contest rating** with top % colored by tier
-- 📈 **Contest-rating graph** with tier bands, per-contest markers, hover tooltip
+- 🎖️ **Current & max contest rating** with global top %
+- 📈 **Contest-rating graph** with per-contest markers and hover tooltip
 - 🎨 Zero CSS imports – self-injecting styles
 - 📦 No runtime deps beyond React
 - 🧠 Client cache (memory + localStorage, 5 min), request dedupe, retry on 429
