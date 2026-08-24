@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "codeforces-stats-card",
+      "name": "leetcode-stats-card",
       "devDependencies": {
         "@vitejs/plugin-react": "^4.3.4",
         "react": "^18.2.0",
