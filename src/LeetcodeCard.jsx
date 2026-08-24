@@ -15,7 +15,7 @@ function getCacheKey(apiBase, user) {
 }
 
 function getLocalStorageKey(apiBase, user) {
-  return `lcsc-cache:${getCacheKey(apiBase, user)}`;
+  return `lcsc-cache-v2:${getCacheKey(apiBase, user)}`;
 }
 
 function readLocalCache(apiBase, user) {

@@ -245,7 +245,7 @@ function W(e, r) {
   return `${e}::${r.toLowerCase()}`;
 }
 function te(e, r) {
-  return `lcsc-cache:${W(e, r)}`;
+  return `lcsc-cache-v2:${W(e, r)}`;
 }
 function be(e, r) {
   try {
